@@ -258,3 +258,25 @@ export function createSimulation(config: Config, policy: Policy, workload: Task[
     },
   };
 }
+
+/**
+ * A simulation run from the start for `ticks` ticks (or until it is done), with the snapshots of
+ * its last `keep` ticks, oldest first. Runs are fast and repeatable, so stepping back is a rerun.
+ */
+export function runTo(
+  config: Config,
+  policy: Policy,
+  workload: Task[],
+  ticks: number,
+  keep = 1,
+): { sim: Simulation; recent: Snapshot[]; ticks: number } {
+  const sim = createSimulation(config, policy, workload);
+  const recent: Snapshot[] = [];
+  let ran = 0;
+  while (ran < ticks && !sim.done) {
+    const snapshot = sim.step();
+    ran++;
+    if (ticks - ran < keep) recent.push(snapshot);
+  }
+  return { sim, recent, ticks: ran };
+}

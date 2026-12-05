@@ -4,7 +4,7 @@ import { interval, replicate, tQuantile } from "../src/core/experiment.ts";
 import { runPolicy } from "../src/core/metrics.ts";
 import { defaultConfig, type Task } from "../src/core/model.ts";
 import { getPolicy, orderOnly, policies } from "../src/core/policies.ts";
-import { createSimulation } from "../src/core/sim.ts";
+import { createSimulation, runTo } from "../src/core/sim.ts";
 import { firstComeWait, runQueue, singleQueue } from "../src/core/theory.ts";
 import { buildTopology, generateWorkload } from "../src/core/workload.ts";
 import { task, tiny } from "./helpers.ts";
@@ -176,4 +176,28 @@ test("over several workloads the policies do what they are for", () => {
     assert.ok(sjf!.meanResponse.mean <= r.stats.meanResponse.mean);
     assert.ok(wsjf!.weightedResponse.mean <= r.stats.weightedResponse.mean);
   }
+});
+
+test("the page opens on the last tick of arrivals, with tasks answered and the network busy", () => {
+  const topology = buildTopology(defaultConfig);
+  const workload = generateWorkload(defaultConfig, topology);
+  const policy = getPolicy("priority");
+  const open = runTo(defaultConfig, policy, workload, defaultConfig.ticks, 3);
+  assert.equal(open.ticks, defaultConfig.ticks);
+  assert.equal(open.recent.length, 3);
+  assert.ok(open.sim.outcomes.length > workload.length * 0.9);
+  const last = open.recent.at(-1)!;
+  assert.ok(last.fogLoad.some((n) => n > 0));
+  assert.ok(!open.sim.done);
+
+  // Stepping back is a rerun to one tick earlier; one step on from there is the same state.
+  const back = runTo(defaultConfig, policy, workload, defaultConfig.ticks - 1);
+  const again = back.sim.step();
+  assert.deepEqual(again.fogLoad, last.fogLoad);
+  assert.equal(back.sim.outcomes.length, open.sim.outcomes.length);
+
+  const full = runTo(defaultConfig, policy, workload, Number.POSITIVE_INFINITY);
+  assert.ok(full.sim.done);
+  assert.equal(full.sim.outcomes.length, workload.length);
+  assert.ok(full.ticks > defaultConfig.ticks);
 });

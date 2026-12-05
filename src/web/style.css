@@ -21,16 +21,54 @@
 
 .happened {
   margin: var(--space-3) 0;
-  max-width: 44rem;
+  max-width: var(--measure);
 }
 
-.controls {
-  align-items: end;
-  margin-top: var(--space-3);
+.policy {
+  max-width: 20rem;
 }
 
-.controls .field {
-  flex: 0 1 20rem;
+/* Labels, keys and fold-out titles in the pixel face; reading text stays in the body face. */
+.field,
+.stats dt,
+summary,
+select {
+  font-family: var(--site-font-pixel);
+}
+
+.field input {
+  font-family: var(--site-font-body);
+}
+
+.policy + .note {
+  max-width: var(--measure);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+/* The step player: restart, back, play, next, then the tick. The site's kit styles it in its
+   frame; these rules are for the page on its own, with the shell's keys. */
+.pk-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.px-key.pk-btn-secondary {
+  --k: var(--px-plate);
+}
+
+.px-key.pk-btn-secondary:hover {
+  --k: var(--px-butter);
+}
+
+.pk-count {
+  margin-left: var(--space-2);
+  font-family: var(--site-font-pixel);
+  font-size: var(--text-sm);
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--muted);
 }
 
 #network {
@@ -58,28 +96,28 @@
 }
 
 .dot {
-  --mark-height: 0.5rem;
-  width: 0.5rem;
-  height: 0.5rem;
+  --mark-height: var(--space-2);
+  width: var(--space-2);
+  height: var(--space-2);
   border-radius: 50%;
   background: currentColor;
 }
 
 .dot.big {
-  --mark-height: 0.85rem;
-  width: 0.85rem;
-  height: 0.85rem;
+  --mark-height: var(--space-4);
+  width: var(--space-4);
+  height: var(--space-4);
 }
 
 .dot.ring {
   background: none;
-  border: 1.5px solid currentColor;
+  border: var(--site-rule-width) solid currentColor;
 }
 
 .charts {
   display: grid;
   /* One chart under another, so the eye moves down only. */
-  grid-template-columns: minmax(0, 40rem);
+  grid-template-columns: minmax(0, var(--measure));
   gap: var(--space-5);
   margin-top: var(--space-4);
 }
@@ -228,23 +266,23 @@ caption {
 }
 
 .swatch.line {
-  --mark-height: 2px;
-  height: 2px;
-  width: 1rem;
+  --mark-height: var(--site-rule-width);
+  height: var(--site-rule-width);
+  width: var(--space-4);
 }
 
 .swatch.dashed {
-  --mark-height: 2px;
+  --mark-height: var(--site-rule-width);
   height: 0;
-  width: 1rem;
+  width: var(--space-4);
   background: none;
-  border-top: 2px dashed currentColor;
+  border-top: var(--site-rule-width) dashed currentColor;
   border-radius: 0;
 }
 
 .swatch.hollow {
   background: none;
-  border: 2px solid currentColor;
+  border: var(--site-rule-width) solid currentColor;
 }
 
 details {
@@ -260,5 +298,5 @@ summary {
 /* Each key mark is centred on the first line of its text, so it stays in line when the text wraps. */
 .legend li > span:first-child {
   flex: none;
-  margin-top: calc((1lh - var(--mark-height, 0.75rem)) / 2);
+  margin-top: calc((1lh - var(--mark-height, var(--space-3))) / 2);
 }

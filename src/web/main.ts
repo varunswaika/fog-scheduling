@@ -3,7 +3,7 @@ import "./style.css";
 import type { Interval, Measure } from "../core/experiment.ts";
 import { type Config, defaultConfig, type Task, type Topology } from "../core/model.ts";
 import { getPolicy, policies } from "../core/policies.ts";
-import { createSimulation, type Simulation, type Snapshot } from "../core/sim.ts";
+import { runTo, type Simulation, type Snapshot } from "../core/sim.ts";
 import type { LoadPoint } from "../core/theory.ts";
 import { buildTopology, generateWorkload } from "../core/workload.ts";
 import { barChart, hideTooltip, lineChart } from "./charts.ts";
@@ -79,6 +79,8 @@ let policyId = "priority";
 let topology: Topology = buildTopology(config);
 let workload: Task[] = generateWorkload(config, topology);
 let sim: Simulation;
+/** Ticks the whole run takes with these settings and this policy, to the last answer. */
+let total = 0;
 /** Nothing moves until the reader presses Play. */
 let playing = false;
 let clock = 0;
@@ -168,23 +170,30 @@ function buildSettings(): void {
   select.addEventListener("change", () => {
     policyId = select.value;
     writeHash();
-    restart();
+    // The same tick under the new policy, so the numbers compare directly.
+    load(stepsRun);
   });
-  $("restart").addEventListener("click", restart);
+  $("restart").addEventListener("click", () => {
+    playing = false;
+    seek(0);
+  });
+  $("back").addEventListener("click", () => {
+    playing = false;
+    seek(stepsRun - 1);
+  });
   $("play").addEventListener("click", () => {
-    if (sim.done) restart();
+    // From the end of the arrivals on, Play shows the run from the start.
+    if (!playing && fromStart()) seek(0);
     playing = !playing;
     showPlaying();
   });
   $("step").addEventListener("click", () => {
     playing = false;
-    showPlaying();
-    if (sim.done) return;
-    stepOnce();
-    // Halfway along this tick, so the tasks it sent are seen on their links.
-    clock = stepsRun - 0.5;
-    renderLive();
-    view.draw(clock);
+    if (!sim.done) {
+      stepOnce();
+      clock = stepsRun - 0.5;
+    }
+    show();
   });
   const speed = $<HTMLInputElement>("speed");
   speed.addEventListener("input", () => {
@@ -224,8 +233,14 @@ function fillSettings(): void {
   $<HTMLSelectElement>("policy").value = policyId;
 }
 
+/** Whether Play starts again from tick 0: at the end of the arrivals or later. */
+const fromStart = (): boolean => stepsRun >= Math.min(config.ticks, total);
+
 function showPlaying(): void {
-  $("play").textContent = playing ? "Pause" : sim?.done ? "Play again" : "Play";
+  $("play").textContent = playing ? "Pause" : fromStart() ? "Replay" : "Play";
+  $("back").setAttribute("aria-disabled", String(stepsRun === 0));
+  $("step").setAttribute("aria-disabled", String(!!sim?.done));
+  $("count").textContent = `Tick ${stepsRun.toLocaleString("en")} of ${total.toLocaleString("en")}`;
   if (playing && !looping) {
     looping = true;
     requestAnimationFrame((now) => {
@@ -303,19 +318,39 @@ function rebuild(): void {
   topology = buildTopology(config);
   workload = generateWorkload(config, topology);
   runExperiments();
-  restart();
+  load(config.ticks);
 }
 
-function restart(): void {
+/** Take up the chosen policy and show its run at the given tick. */
+function load(tick: number): void {
   const policy = getPolicy(policyId);
-  $("policy-summary").textContent = `${labelOf(policy.id)}: ${policy.summary}`;
-  sim = createSimulation(config, policy, workload);
+  $("policy-summary").textContent = policy.summary;
+  total = runTo(config, policy, workload, Number.POSITIVE_INFINITY).ticks;
+  playing = false;
+  seek(tick);
+}
+
+/**
+ * Show the run at a tick: run it again from the start, which takes milliseconds, keeping the
+ * last few ticks so the tasks still on their links are drawn.
+ */
+function seek(tick: number): void {
+  const target = Math.max(0, Math.min(tick, total));
+  const run = runTo(config, getPolicy(policyId), workload, target, config.cloudLatency + 2);
+  sim = run.sim;
   view.reset(topology, config);
-  clock = 0;
-  stepsRun = 0;
-  last = null;
+  for (const snapshot of run.recent) view.record(snapshot);
+  stepsRun = run.ticks;
+  last = run.recent.at(-1) ?? null;
+  // Halfway along the last tick, so the tasks it sent are seen on their links.
+  clock = stepsRun > 0 ? stepsRun - 0.5 : 0;
+  show();
+}
+
+function show(): void {
+  showPlaying();
   renderLive();
-  view.draw(0);
+  view.draw(clock);
 }
 
 function stepOnce(): void {
@@ -329,29 +364,28 @@ function describe(): string {
   const users = topology.users.length;
   const fogs = topology.fogs.length;
   if (!last) {
-    return (
-      `Nothing has run yet. The ${users} small grey dots are users, each linked to the nearest ` +
-      `of ${fogs} fog nodes (the numbered circles, showing how many tasks each holds). The large ` +
-      "circle at the top is the cloud, showing busy servers + tasks waiting. Press Play to start."
-    );
+    return `Tick 0: no tasks yet. ${users} users, each linked to the nearest of ${fogs} fog nodes.`;
   }
   if (sim.done) {
-    return `Finished after ${stepsRun.toLocaleString("en")} ticks: every task has been answered. Press Restart or pick another policy to compare.`;
+    return `Finished after ${stepsRun.toLocaleString("en")} ticks: every task has been answered.`;
   }
   const arrived = last.arrivals.length;
   const urgent = last.arrivals.filter((t) => t.priority >= 7).length;
   const sent = last.offloads.length;
   const done = last.completed.length;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const when =
+    stepsRun === config.ticks
+      ? `Tick ${stepsRun.toLocaleString("en")}, the last on which users send tasks`
+      : `Tick ${stepsRun.toLocaleString("en")}`;
   const parts = [
-    `Tick ${stepsRun.toLocaleString("en")}: ${plural(arrived, "new task")} arrived` +
-      (urgent ? ` (${urgent} urgent)` : ""),
+    `${when}: ${plural(arrived, "new task")} arrived${urgent ? ` (${urgent} urgent)` : ""}`,
     sent
       ? `${sent} passed on to the cloud because the policy did not keep them at the fog node`
       : "",
     `${done} answered this tick`,
   ].filter(Boolean);
-  return `${parts.join(", ")}. The cloud has ${last.cloudBusy} busy servers and ${last.cloudWaiting} tasks waiting.`;
+  return `${parts.join(", ")}. The cloud has ${plural(last.cloudBusy, "busy server")} and ${plural(last.cloudWaiting, "task")} waiting.`;
 }
 
 function renderLive(): void {
@@ -398,6 +432,7 @@ function frame(now: number): void {
     if (ran) renderLive();
   }
   view.draw(clock);
+  if (playing) showPlaying();
   if (playing && sim.done) {
     playing = false;
     renderLive();
@@ -687,7 +722,6 @@ renderLegend($("policy-legend"));
 buildSettings();
 readHash();
 fillSettings();
-showPlaying();
 view.setColours(palette());
 rebuild();
 // The canvas labels use the page font; draw once more when it has loaded.

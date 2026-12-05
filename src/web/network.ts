@@ -55,9 +55,16 @@ function touches(c: { x: number; y: number; r: number }, box: Box): boolean {
   const y = Math.max(box.y0, Math.min(c.y, box.y1));
   return Math.hypot(x - c.x, y - c.y) < c.r;
 }
-/** The page's typeface and smallest size, for every label on the canvas. */
-const FONT = `17px "Newsreader", "CM Web Serif", Georgia, serif`;
+/** The page's reading face at its smallest size, from the tokens, for every label on the canvas. */
+let FONT = "";
 const LINE = 20;
+function readFont(): string {
+  const style = getComputedStyle(document.documentElement);
+  const step = style.getPropertyValue("--site-step--1").trim();
+  const rem = Number.parseFloat(style.fontSize);
+  const size = (Number.parseFloat(step) || 1) * (step.endsWith("rem") ? rem : 1);
+  return `${Math.round(size)}px ${style.getPropertyValue("--site-font-body").trim() || "serif"}`;
+}
 /** The band above the cloud kept for its two-line name on a narrow screen. */
 const headroom = (width: number) => (width < 560 ? 2 * LINE + 12 : 0);
 
@@ -94,9 +101,10 @@ export class NetworkView {
   private fit(): { width: number; height: number } {
     const { canvas } = this;
     const width = canvas.clientWidth || 600;
-    // Tall enough for the network, short enough that it and its controls share one screen.
+    // From the width only: the page's frame grows to fit the page, so the window's height would
+    // feed back into itself. Wide, the network sits in a landscape box; narrow, a portrait one.
     const height = Math.round(
-      Math.min(width * 1.2, Math.max(300, window.innerHeight * 0.55)) + headroom(width),
+      (width < 560 ? width * 1.1 : Math.min(width * 0.7, 560)) + headroom(width),
     );
     const ratio = window.devicePixelRatio || 1;
     if (
@@ -137,6 +145,7 @@ export class NetworkView {
   draw(time: number): void {
     const { ctx, topology, colours: c } = this;
     if (!c) return;
+    FONT = readFont();
     const { width, height } = this.fit();
     // World coordinates run from -300 to 300 across and from -420 (the cloud) to 300 down. On a
     // narrow screen a band is kept above the cloud for its name, which has no room beside it.

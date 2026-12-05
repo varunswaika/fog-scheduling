@@ -10,8 +10,13 @@
     />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='3.5' r='2' fill='%23211f1c'/%3E%3Ccircle cx='3.5' cy='12' r='2' fill='%23211f1c'/%3E%3Ccircle cx='12.5' cy='12' r='2' fill='%23211f1c'/%3E%3Cpath d='M8 5.5L3.5 10M8 5.5l4.5 4.5' stroke='%23211f1c' stroke-width='1.2'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='3.5' r='2' fill='%233b2a1a'/%3E%3Ccircle cx='3.5' cy='12' r='2' fill='%233b2a1a'/%3E%3Ccircle cx='12.5' cy='12' r='2' fill='%233b2a1a'/%3E%3Cpath d='M8 5.5L3.5 10M8 5.5l4.5 4.5' stroke='%233b2a1a' stroke-width='1.2'/%3E%3C/svg%3E"
     />
+    <meta name="color-scheme" content="light" />
+    <meta name="project" content="fog-scheduling" />
+    <meta name="project-title" content="Fog scheduling" />
+    <link rel="stylesheet" href="https://varunswaika.github.io/varun-ui/shell/shell.css" />
+    <script type="module" src="https://varunswaika.github.io/varun-ui/shell/shell.js"></script>
     <script type="module" src="/src/web/main.ts"></script>
   </head>
   <body>
@@ -21,14 +26,23 @@
     </header>
     <main id="main">
       <p class="lede">
-        Users send tasks to a nearby small computer, a fog node, which keeps a few and passes the
-        rest to a large but distant cloud; a scheduling policy decides which tasks stay and which
-        run first. Press Play to watch the Priority policy handle one workload, one tick (one
-        step of time) after another.
+        Users send tasks to a nearby fog node, which keeps a few and passes the rest to a distant
+        cloud. A scheduling policy decides which tasks stay and which run first.
       </p>
 
-      <section class="panel" aria-labelledby="h-network">
-        <h2 id="h-network">The network, one policy at a time</h2>
+      <section class="panel" aria-label="The network">
+        <label class="field policy" for="policy">
+          Policy
+          <select id="policy"></select>
+        </label>
+        <p id="policy-summary" class="note"></p>
+        <div class="pk-player">
+          <button type="button" id="restart" class="px-key pk-btn pk-btn-secondary">Restart</button>
+          <button type="button" id="back" class="px-key pk-btn pk-btn-secondary">Back</button>
+          <button type="button" id="play" class="px-key pk-btn">Play</button>
+          <button type="button" id="step" class="px-key pk-btn pk-btn-secondary">Next</button>
+          <output id="count" class="pk-count"></output>
+        </div>
         <canvas
           id="network"
           role="img"
@@ -50,17 +64,7 @@
           </li>
           <li><span class="dot" style="color: var(--canvas-ink)"></span>other task</li>
         </ul>
-        <div class="row controls">
-          <button type="button" id="play" class="primary">Play</button>
-          <button type="button" id="step">Step forward</button>
-          <button type="button" id="restart">Restart</button>
-          <label class="field" for="policy">
-            Policy
-            <select id="policy"></select>
-          </label>
-        </div>
         <p id="happened" class="happened" aria-live="polite"></p>
-        <p id="policy-summary" class="note"></p>
         <dl id="live" class="stats"></dl>
       </section>
 
@@ -129,20 +133,21 @@
         </label>
         <form id="settings" class="settings" aria-describedby="settings-note"></form>
         <div class="row actions">
-          <button id="copy" type="button">Copy link to these settings</button>
-          <button id="defaults" type="button" class="quiet">Back to defaults</button>
+          <button id="copy" type="button" class="px-key pk-btn pk-btn-secondary">
+            Copy link to these settings
+          </button>
+          <button id="defaults" type="button" class="px-key pk-btn pk-btn-secondary">
+            Back to defaults
+          </button>
           <p id="copy-status" class="status" role="status" aria-live="polite"></p>
         </div>
         <p id="settings-note" class="note">
-          Changes rerun everything. The settings are kept in the address, so a link reproduces
-          the page. Seeds run from the seed given upwards; each seed is one workload, and the
-          network layout stays the same.
+          Changes rerun everything. The address holds the settings, so a link reproduces the page.
         </p>
       </details>
     </main>
     <footer class="site-footer">
-      A model, not a network: ticks, made-up prices and an invented workload. The comparisons
-      hold for this model; the shapes are the ones queueing theory predicts.
+      A model, not a network: ticks, made-up prices and an invented workload.
     </footer>
     <div id="tooltip" class="tip" hidden></div>
   </body>
